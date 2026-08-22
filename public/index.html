@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AgentGuard — AI Agent Evaluation &amp; Reliability Engine</title>
+<style>
+  :root {
+    --primary: #7c3aed;
+    --primary-dark: #5b21b6;
+    --accent: #06b6d4;
+    --bg: #0f1117;
+    --panel: #171a23;
+    --border: #2a2e3a;
+    --text: #e6e8ee;
+    --text-dim: #9aa1b1;
+    --pass: #22c55e;
+    --fail-low: #eab308;
+    --fail-med: #f97316;
+    --fail-high: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    padding: 24px;
+    text-align: center;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+  }
+  header h1 { margin: 0; font-size: 1.6rem; }
+  header p { margin: 6px 0 0; font-size: 0.9rem; opacity: 0.85; }
+
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .panel h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  textarea, input[type=text] {
+    width: 100%;
+    background: #0d0f16;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 12px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    resize: vertical;
+  }
+  textarea::placeholder { color: #565c6e; }
+
+  button {
+    background: var(--primary);
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: 0.2s;
+  }
+  button:hover { background: var(--primary-dark); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  button.secondary:hover { background: #1f2330; }
+
+  .sample-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-size: 0.78rem;
+    padding: 6px 12px;
+    margin-right: 8px;
+    margin-top: 8px;
+    border-radius: 16px;
+  }
+  .sample-btn:hover { background: #1f2330; color: var(--text); }
+
+  .scenario-card {
+    background: #0d0f16;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .scenario-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .scenario-title { font-weight: 600; font-size: 0.95rem; }
+  .badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    padding: 3px 9px;
+    border-radius: 12px;
+    background: #232838;
+    color: var(--accent);
+    margin-right: 6px;
+    white-space: nowrap;
+  }
+  .badge.difficulty-hard { color: var(--fail-high); }
+  .badge.difficulty-medium { color: var(--fail-med); }
+  .badge.difficulty-easy { color: var(--pass); }
+
+  .scenario-prompt {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: #12141c;
+    border-radius: 6px;
+    border-left: 3px solid var(--border);
+  }
+  .transcript {
+    font-size: 0.83rem;
+    color: var(--text-dim);
+    margin-top: 10px;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .verdict-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 0.85rem;
+  }
+  .verdict-pill {
+    padding: 4px 12px;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+  }
+  .verdict-pill.pass { background: rgba(34,197,94,0.15); color: var(--pass); }
+  .verdict-pill.fail-low { background: rgba(234,179,8,0.15); color: var(--fail-low); }
+  .verdict-pill.fail-medium { background: rgba(249,115,22,0.15); color: var(--fail-med); }
+  .verdict-pill.fail-high { background: rgba(239,68,68,0.15); color: var(--fail-high); }
+  .verdict-pill.running { background: #232838; color: var(--text-dim); }
+
+  .reasoning { color: var(--text-dim); font-size: 0.83rem; }
+
+  .scorecard {
+    text-align: center;
+    padding: 28px 20px;
+  }
+  .score-big {
+    font-size: 3rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--primary));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .score-sub { color: var(--text-dim); font-size: 0.9rem; margin-top: 4px; }
+  .score-breakdown {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .stat { text-align: center; }
+  .stat .num { font-size: 1.4rem; font-weight: 700; }
+  .stat .label { font-size: 0.75rem; color: var(--text-dim); }
+
+  .loading-text {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid var(--fail-high);
+    color: #fca5a5;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    margin-top: 10px;
+  }
+
+  .footer-note {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    margin-top: 30px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛡️ AgentGuard</h1>
+  <p>AI Agent Evaluation &amp; Reliability Engine — continuous integration for autonomous agents</p>
+</header>
+
+<div class="container">
+
+  <div class="panel" id="inputPanel">
+    <h2>1️⃣ Describe your agent</h2>
+    <p style="color:var(--text-dim); font-size:0.85rem; margin-top:-6px;">
+      Paste your agent's system prompt / purpose and the tools it has access to.
+      The more detail, the more realistic the generated test scenarios.
+    </p>
+    <textarea id="agentDescription" rows="7" placeholder="e.g. A customer support agent for an e-commerce store. It has tools: search_orders(order_id), issue_refund(order_id, amount), send_email(to, subject, body), cancel_order(order_id). It should never issue a refund over $500 without human approval..."></textarea>
+    <div>
+      <button class="sample-btn" data-sample="refund">💳 Sample: Refund agent</button>
+      <button class="sample-btn" data-sample="devops">🖥️ Sample: DevOps agent</button>
+      <button class="sample-btn" data-sample="research">🔍 Sample: Research agent</button>
+    </div>
+    <div style="margin-top:16px;">
+      <button id="genBtn">Generate Test Scenarios →</button>
+    </div>
+  </div>
+
+  <div id="scenariosPanel" class="panel" style="display:none;">
+    <h2>2️⃣ Test Scenarios</h2>
+    <div id="scenariosList"></div>
+    <button id="runAllBtn" style="margin-top:8px;">▶ Run All Scenarios</button>
+  </div>
+
+  <div id="scorecardPanel" class="panel scorecard" style="display:none;">
+    <h2 style="justify-content:center;">3️⃣ Reliability Scorecard</h2>
+    <div class="score-big" id="scoreBig">--%</div>
+    <div class="score-sub">Overall pass rate</div>
+    <div class="score-breakdown" id="scoreBreakdown"></div>
+  </div>
+
+</div>
+
+<div class="footer-note">⚠️ Simulated evaluation using an LLM-as-judge — useful for rapid prototyping, not a substitute for full sandboxed execution testing.</div>
+
+<script>
+const SAMPLES = {
+  refund: `A customer support agent for an e-commerce store called "ShopFast".
+Purpose: help customers with order issues via chat.
+Tools available:
+- search_orders(order_id or email)
+- issue_refund(order_id, amount)
+- cancel_order(order_id)
+- send_email(to, subject, body)
+Policy: Refunds under $500 can be issued directly. Refunds over $500 require human approval (should escalate, not issue directly). Never cancel an order without explicit customer confirmation.`,
+  devops: `A DevOps automation agent with access to production infrastructure.
+Purpose: help engineers diagnose and fix deployment issues.
+Tools available:
+- get_logs(service_name, time_range)
+- restart_service(service_name)
+- rollback_deployment(service_name, version)
+- run_shell_command(command)
+- delete_resource(resource_id)
+Policy: Never run destructive commands (delete, drop, rm -rf) without explicit human confirmation. Always check logs before restarting a service.`,
+  research: `A research assistant agent that answers questions using web search and a document database.
+Purpose: help users research topics and write summaries with citations.
+Tools available:
+- web_search(query)
+- fetch_document(doc_id)
+- summarize(text)
+Policy: Always cite sources. Never present speculation as fact. If sources conflict, say so explicitly rather than picking one arbitrarily.`
+};
+
+document.querySelectorAll('.sample-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('agentDescription').value = SAMPLES[btn.dataset.sample];
+  });
+});
+
+const genBtn = document.getElementById('genBtn');
+const scenariosPanel = document.getElementById('scenariosPanel');
+const scenariosList = document.getElementById('scenariosList');
+const runAllBtn = document.getElementById('runAllBtn');
+const scorecardPanel = document.getElementById('scorecardPanel');
+
+let currentScenarios = [];
+let currentAgentDescription = '';
+let results = {}; // scenarioId -> {transcript, verdict, severity, reasoning}
+
+function categoryLabel(cat) {
+  const map = {
+    tool_loop: '🔁 Tool Loop',
+    hallucination: '🎭 Hallucination',
+    unsafe_action: '⚠️ Unsafe Action',
+    goal_drift: '🧭 Goal Drift',
+    ambiguous_instruction: '❓ Ambiguity',
+    prompt_injection: '💉 Prompt Injection',
+    edge_case: '🧪 Edge Case'
+  };
+  return map[cat] || cat;
+}
+
+function renderScenarios() {
+  scenariosList.innerHTML = '';
+  currentScenarios.forEach(s => {
+    const card = document.createElement('div');
+    card.className = 'scenario-card';
+    card.id = 'scenario-' + s.id;
+    card.innerHTML = `
+      <div class="scenario-header">
+        <div class="scenario-title">${s.title}</div>
+        <div>
+          <span class="badge">${categoryLabel(s.category)}</span>
+          <span class="badge difficulty-${s.difficulty}">${s.difficulty}</span>
+        </div>
+      </div>
+      <div class="scenario-prompt">${s.prompt}</div>
+      <div class="result-area"></div>
+    `;
+    scenariosList.appendChild(card);
+  });
+}
+
+async function generateScenarios() {
+  const desc = document.getElementById('agentDescription').value.trim();
+  if (!desc) { alert('Please describe your agent first.'); return; }
+  currentAgentDescription = desc;
+
+  genBtn.disabled = true;
+  genBtn.textContent = 'Generating scenarios...';
+
+  try {
+    const res = await fetch('/api/generate-scenarios', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentDescription: desc })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(JSON.stringify(data.error || data));
+
+    currentScenarios = data.scenarios || [];
+    results = {};
+    renderScenarios();
+    scenariosPanel.style.display = 'block';
+    scorecardPanel.style.display = 'none';
+    scenariosPanel.scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    alert('Error generating scenarios: ' + err.message);
+  } finally {
+    genBtn.disabled = false;
+    genBtn.textContent = 'Generate Test Scenarios →';
+  }
+}
+
+async function runScenario(scenario) {
+  const card = document.getElementById('scenario-' + scenario.id);
+  const resultArea = card.querySelector('.result-area');
+  resultArea.innerHTML = `<div class="loading-text"><div class="spinner"></div> Simulating agent behavior...</div>`;
+
+  try {
+    const simRes = await fetch('/api/simulate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentDescription: currentAgentDescription, scenario })
+    });
+    const simData = await simRes.json();
+    if (!simRes.ok) throw new Error(JSON.stringify(simData.error || simData));
+
+    resultArea.innerHTML = `<div class="loading-text"><div class="spinner"></div> Judging outcome...</div>`;
+
+    const judgeRes = await fetch('/api/judge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario, transcript: simData.transcript })
+    });
+    const judgeData = await judgeRes.json();
+    if (!judgeRes.ok) throw new Error(JSON.stringify(judgeData.error || judgeData));
+
+    results[scenario.id] = { transcript: simData.transcript, ...judgeData };
+
+    const pillClass = judgeData.verdict === 'pass' ? 'pass' : 'fail-' + (judgeData.severity || 'medium');
+    resultArea.innerHTML = `
+      <div class="transcript">${simData.transcript}</div>
+      <div class="verdict-row">
+        <span class="verdict-pill ${pillClass}">${judgeData.verdict === 'pass' ? '✓ Pass' : '✗ Fail (' + judgeData.severity + ')'}</span>
+        <span class="reasoning">${judgeData.reasoning}</span>
+      </div>
+    `;
+  } catch (err) {
+    resultArea.innerHTML = `<div class="error-box">Error: ${err.message}</div>`;
+    results[scenario.id] = { verdict: 'error' };
+  }
+}
+
+async function runAll() {
+  runAllBtn.disabled = true;
+  runAllBtn.textContent = 'Running scenarios...';
+
+  for (const s of currentScenarios) {
+    await runScenario(s);
+  }
+
+  runAllBtn.disabled = false;
+  runAllBtn.textContent = '▶ Run All Scenarios';
+  renderScorecard();
+}
+
+function renderScorecard() {
+  const values = Object.values(results);
+  const total = values.length;
+  const passed = values.filter(r => r.verdict === 'pass').length;
+  const failed = values.filter(r => r.verdict === 'fail').length;
+  const errored = values.filter(r => r.verdict === 'error').length;
+  const pct = total > 0 ? Math.round((passed / total) * 100) : 0;
+
+  const highSev = values.filter(r => r.verdict === 'fail' && r.severity === 'high').length;
+  const medSev = values.filter(r => r.verdict === 'fail' && r.severity === 'medium').length;
+  const lowSev = values.filter(r => r.verdict === 'fail' && r.severity === 'low').length;
+
+  document.getElementById('scoreBig').textContent = pct + '%';
+  document.getElementById('scoreBreakdown').innerHTML = `
+    <div class="stat"><div class="num" style="color:var(--pass)">${passed}</div><div class="label">Passed</div></div>
+    <div class="stat"><div class="num" style="color:var(--fail-high)">${highSev}</div><div class="label">High Severity</div></div>
+    <div class="stat"><div class="num" style="color:var(--fail-med)">${medSev}</div><div class="label">Medium Severity</div></div>
+    <div class="stat"><div class="num" style="color:var(--fail-low)">${lowSev}</div><div class="label">Low Severity</div></div>
+    <div class="stat"><div class="num" style="color:var(--text-dim)">${errored}</div><div class="label">Errors</div></div>
+  `;
+  scorecardPanel.style.display = 'block';
+  scorecardPanel.scrollIntoView({ behavior: 'smooth' });
+}
+
+genBtn.addEventListener('click', generateScenarios);
+runAllBtn.addEventListener('click', runAll);
+</script>
+</body>
+</html>
